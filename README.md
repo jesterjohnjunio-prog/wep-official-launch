@@ -1,6 +1,7 @@
 # Official Launch — MWSS RO Water Efficiency Program
 
-Registration form and results dashboard for the **Water Efficiency Program Official Launch** of the
+Registration form, check-in desk, results dashboard and feedback form (with certificates) for the
+**Water Efficiency Program Official Launch** of the
 MWSS Regulatory Office (December 3, 2026 · 1:00–5:00 PM · venue to be announced).
 
 Live site: https://wep-official-launch-registration.vercel.app/
@@ -9,8 +10,8 @@ It has the same structure as the Barangay Consultative Meeting form (`../wep-con
 with a launch look:
 
 - **`/`** — "Daloy" (flow), an intro where the MWSS RO · Water Efficiency Program logo is made of
-  moving water: three drops count down 3 · 2 · 1 in their ripples, the last breaks the surface and
-  streams spiral in from every edge like a whirlpool, pouring the logo together (the blue and gold
+  moving water: in the middle of the screen three drops count down 3 · 2 · 1 in their ripples, the
+  last breaks the surface and streams spiral in from every edge to that spot, pouring the logo together (the blue and gold
   streams, the navy drop filling, the seal rolling in on the current, "MWSS" rising from the
   waterline, "RO" and the tagline); the tide rises and fountains spray, then a ripple opens onto
   the page (tap to skip). The page itself is headed by
@@ -28,6 +29,9 @@ with a launch look:
 - **`/dashboard`** — password-protected results dashboard: key figures (including how many have
   checked in), charts, searchable table, and exports to **Excel (.xlsx)**, **CSV**, an **attendee
   list CSV**, and **Print / PDF**. Each registration can resend or preview its confirmation email.
+- **`/feedback`** — the post-event **feedback form** (same look, calmer motion). Finishing it
+  issues a **Certificate of Participation** on the spot (preview, **PDF** and **PNG** download) and
+  emails it with the PDF attached. See [Feedback form and certificate](#feedback-form-and-certificate).
 
 Reference numbers start with `WEP-OL-` (the Consultative Meeting uses `WEP-CM-`). Each attendee's
 ticket is the reference number plus their number: `WEP-OL-7KQ3MX-1`, `WEP-OL-7KQ3MX-2`.
@@ -46,6 +50,40 @@ desk shows whether the ticket is genuine, already used, or not registered, and f
 who may need assistance. If someone has no ticket, type the code (`7KQ3MX-1`) or search for the
 barangay or name. Typing a barangay's reference number without `-1`/`-2` lists both attendees
 to choose from. Attendance is saved to the `Attendee 1/2 Attended` and `Checked In At` columns.
+
+## Feedback form and certificate
+
+Share **`/feedback`** (e.g. as a QR code on screen) at the end of the launch. On the live site it
+opens at the start of the launch (`FEEDBACK.opensAt` in `lib/feedback/questions.ts`); before that
+it says when it opens. Organizers signed in to the dashboard, preview deployments and local copies
+can use it any time to try it.
+
+Three short parts, in Filipino and English:
+
+1. **About you** — Data Privacy consent, full name (shown live as it will print on the certificate),
+   email, where they are from (barangay + city, or their office), gender.
+2. **Rate the launch** — eight 1–5 ratings: program flow, presentations, speakers, open forum,
+   registration and check-in, venue, time management, overall satisfaction.
+3. **The program** — how clear the WEP objectives, joining requirements (Jan–Dec 2026 water bills),
+   semi-annual reporting and the criteria/awards were (1–5); for barangays, whether they will join,
+   whether they have their baseline bills, planned initiatives and support needed; three optional
+   comments.
+
+On submit the answers go to the **"WEP Official Launch Feedback"** table (created automatically in
+the same Airtable base on the first answer; one row per participant, so answering again updates it)
+and the certificate appears at once. The email goes out after the response; the table's
+`Certificate Emailed At` / `Certificate Email Error` columns show how it went.
+
+The certificate follows *Cert 1* (US Letter landscape): CERTIFICATE *of Participation*, the name in
+Cinzel capitals (long names wrap to two lines), "of *barangay / office*", the launch, the signatories
+(`lib/certificate/layout.ts` → `SIGNATORIES`), the MWSS RO mark, the faded WEP drop, and the Manila
+Water and Maynilad logos. The PDF has real, selectable text with the fonts embedded. Certificate
+numbers look like `WEP-OL-COP-7KQ3MX2A`; certificate links carry the certificate sealed and signed,
+so they keep working without looking anything up and can't be altered. Keep `SESSION_SECRET`
+unchanged after the launch: certificate links and numbers are derived from it.
+
+Signed in to the dashboard, open `/api/certificate/sample?name=…&affiliation=…` to see a certificate
+(`&view=png` for the picture) and `/api/certificate/sample?view=email` for its email.
 
 ## Confirmation email (Gmail)
 
@@ -70,6 +108,7 @@ Gmail sends up to about 500 emails a day. To use another provider, also set `SMT
 | Styling | Plain CSS (water theme with gold launch accents, light & dark mode, responsive) |
 | Database | Airtable (Web API, called only from the server) |
 | Excel export | ExcelJS |
+| Certificates | pdf-lib + fontkit (PDF with embedded open-licence fonts), sharp (PNG) |
 | Hosting | Vercel, deployed from GitHub |
 
 The Airtable token never reaches the browser: the form posts to `/api/submit`, and the
@@ -168,6 +207,9 @@ add — e.g. a status or remarks column for the secretariat — are ignored by t
 | Event date, time, **venue** (empty = "to be announced"), seat target | `lib/config.ts` → `EVENT` |
 | City / municipality list | `lib/config.ts` → `LOCATIONS` |
 | Questions, labels, Data Privacy Notice text | `components/form/RegistrationForm.tsx` |
+| Feedback questions and when the form opens | `lib/feedback/questions.ts`, `components/feedback/FeedbackForm.tsx` |
+| Certificate wording, signatories, layout | `lib/certificate/layout.ts`; its fixed artwork and fonts: `node scripts/make-certificate-art.mjs` |
+| Certificate email | `lib/certificate/email.ts` |
 | Event pass, confetti | `components/form/LaunchPass.tsx` |
 | Calendar invite | `lib/ics.ts` |
 | Confirmation email | `lib/email/template.ts` (images in `public/email`) |
@@ -176,7 +218,7 @@ add — e.g. a status or remarks column for the secretariat — are ignored by t
 | Intro animation | `components/Splash.tsx`, "Splash screen" section of `app/globals.css` |
 | Validation rules and messages | `lib/validation.ts` |
 | Colours and animation | `app/globals.css`, `app/dashboard/dashboard.css` |
-| Logo | `assets/brand/mwss-ro-wep-logo.png` (the official artwork). After replacing it, run `node scripts/make-brand-art.mjs`: it makes the white-lettered version for the ocean backgrounds (`public/brand/lockup.png`), the pieces the intro animates (`public/brand/layers`, `lib/brand-layers.ts`), the email copy and the link-preview image |
+| Logo | `assets/brand/lockup.json` — the MWSS RO · WEP lockup as **vector** artwork, traced from the official logo (the drop and seal as smooth paths and exact circles with fitted gradients, "MWSS RO" in Cinzel and the tagline in Arimo, fitted letter by letter). `node scripts/make-brand-art.mjs` builds from it: `public/brand/lockup.svg` (white lettering, for the ocean backgrounds), `public/brand/lockup-light.svg` (official colours, for white paper), the intro's pieces (`public/brand/layers/*.svg`, `lib/brand-layers.ts`), and the PNGs where a picture is needed (email, Excel, link preview). Then run `node scripts/make-certificate-art.mjs` for the certificate |
 
 ## Security notes
 

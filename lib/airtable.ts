@@ -87,14 +87,27 @@ export async function connectionStatus(): Promise<ConnectionStatus> {
   }
 }
 
-async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/** The base everything lives in (the registrations and the feedback tables). */
+export const airtableBaseId = () => config().baseId;
+
+// Airtable allows 5 requests a second per base. When many people press Submit at once (the feedback
+// form at the end of the launch), a request that is turned away waits and tries again.
+const RETRY_AFTER_MS = [1000, 2500, 5000, 9000];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const { token } = config();
-  const res = await fetch(`${API}${path}`, {
-    method: init.method ?? 'GET',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    cache: 'no-store',
-  });
+  let res: Response;
+  for (let attempt = 0; ; attempt++) {
+    res = await fetch(`${API}${path}`, {
+      method: init.method ?? 'GET',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      cache: 'no-store',
+    });
+    if (res.status !== 429 || attempt >= RETRY_AFTER_MS.length) break;
+    await sleep(RETRY_AFTER_MS[attempt] + Math.random() * 400);
+  }
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     const err = json.error as { type?: string; message?: string } | string | undefined;
@@ -107,12 +120,12 @@ async function request<T>(path: string, init: { method?: string; body?: unknown 
 
 // ---------------------------------------------------------------- schema
 
-interface MetaField {
+export interface MetaField {
   id: string;
   name: string;
   type: string;
 }
-interface MetaTable {
+export interface MetaTable {
   id: string;
   name: string;
   primaryFieldId: string;
@@ -214,7 +227,7 @@ interface AirtableRecord {
   fields: Fields;
 }
 
-const SELF_HEAL_ERRORS = new Set(['UNKNOWN_FIELD_NAME', 'TABLE_NOT_FOUND', 'NOT_FOUND', 'INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND']);
+export const SELF_HEAL_ERRORS = new Set(['UNKNOWN_FIELD_NAME', 'TABLE_NOT_FOUND', 'NOT_FOUND', 'INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND']);
 
 /** Saves one registration. If the table or columns are missing, creates them once and retries. */
 export async function createRegistration(fields: Fields): Promise<string> {

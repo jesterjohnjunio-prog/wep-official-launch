@@ -11,10 +11,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // ExcelJS and nodemailer are loaded at runtime from node_modules instead of being bundled.
   serverExternalPackages: ['exceljs', 'nodemailer'],
-  // The confirmation email attaches its artwork from public/email, so ship those files with the functions that send it.
+  // The emails attach their artwork from public/email, and certificates are drawn from the fonts and
+  // backgrounds in assets/certificate, so ship those files with the functions that use them.
   outputFileTracingIncludes: {
     '/api/submit': ['./public/email/**/*'],
     '/api/email/**/*': ['./public/email/**/*'],
+    '/api/feedback': ['./public/email/**/*', './assets/certificate/**/*'],
+    '/api/certificate/**/*': ['./public/email/**/*', './assets/certificate/**/*'],
   },
   async headers() {
     return [

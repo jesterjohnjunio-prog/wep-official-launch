@@ -37,7 +37,28 @@ export function WavePath({ className }: { className?: string }) {
   );
 }
 
-export default function WaterBackground() {
+/** calm: just the water and still waves — for pages that should stay quiet (the feedback form). */
+export default function WaterBackground({ calm = false }: { calm?: boolean }) {
+  if (calm) {
+    return (
+      <div className="ocean is-calm" aria-hidden="true">
+        <div className="ocean-waves">
+          <div className="wave-track wave-3">
+            <WavePath />
+            <WavePath />
+          </div>
+          <div className="wave-track wave-2">
+            <WavePath />
+            <WavePath />
+          </div>
+          <div className="wave-track wave-1">
+            <WavePath />
+            <WavePath />
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="ocean" aria-hidden="true">
       <div className="ocean-rays">

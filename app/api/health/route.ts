@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectionStatus } from '@/lib/airtable';
 import { dashboardConfigured, deskPasswordSet } from '@/lib/auth';
 import { emailStatus } from '@/lib/email/send';
+import { FEEDBACK, feedbackOpenNow } from '@/lib/feedback/questions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,12 @@ export async function GET() {
       },
       // Optional: without it, barangays get their event pass on screen only, not by email.
       email: emailStatus(),
+      // The feedback form (/feedback) and its Certificate of Participation.
+      feedback: {
+        opensAt: FEEDBACK.opensAt,
+        openToEveryone: feedbackOpenNow() || process.env.VERCEL_ENV !== 'production',
+        table: process.env.AIRTABLE_FEEDBACK_TABLE?.trim() || FEEDBACK.tableName,
+      },
     },
     { status: ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } },
   );

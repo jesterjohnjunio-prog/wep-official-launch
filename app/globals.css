@@ -262,8 +262,8 @@ img {
   content: '';
   position: absolute;
   inset: 0;
-  -webkit-mask: url('/brand/lockup.png') center / 100% 100% no-repeat;
-  mask: url('/brand/lockup.png') center / 100% 100% no-repeat;
+  -webkit-mask: url('/brand/lockup.svg') center / 100% 100% no-repeat;
+  mask: url('/brand/lockup.svg') center / 100% 100% no-repeat;
   background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.75) 50%, transparent 60%);
   background-repeat: no-repeat;
   background-size: 300% 100%;
@@ -763,6 +763,17 @@ img {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 18px;
+}
+/* Side-by-side fields share their rows (label · box · hint · error), so the boxes always line up,
+   even when one label wraps onto more lines than its neighbour's. Labels sit right on their box. */
+.grid-2 > .field {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  align-content: start;
+}
+.grid-2 > .field > .label {
+  align-self: end;
 }
 
 /* fields */
@@ -1601,10 +1612,10 @@ form > .callout-error {
 
 /* =====================================================================
    Splash screen — "Daloy" (flow): the logo is made of moving water.
-   Timeline (s): 0–1.0 three drops count down 3·2·1 in their ripples · 1.02 the surface breaks
-   1.0–2.3 streams spiral in · 1.55 blue stream · 1.7 gold stream · 1.9 navy drop fills
-   2.1 seal rolls in on the current · 2.65 MWSS rises · 3.05 RO · 3.35 tagline · 2.4 tide rises
-   3.35–4.6 fountains · 3.85 ribbon · 3.95 glint · 5.3 exit.
+   Timeline (s): 0–1.6 three drops count down 3·2·1 in their ripples, in the middle of the screen
+   1.62 the surface breaks there · 1.6–2.9 streams spiral in · 2.15 blue stream · 2.3 gold stream
+   2.5 navy drop fills · 2.7 seal rolls in on the current · 3.25 MWSS rises · 3.65 RO · 3.95 tagline
+   3.0 tide rises and lifts the logo · 3.95–5.2 fountains · 4.45 ribbon · 4.55 glint · 5.9 exit.
    ===================================================================== */
 
 @property --sp-hole {
@@ -1617,7 +1628,9 @@ form > .callout-error {
   /* the logo's width: big, but always leaving room for the ribbon, the date and the tide */
   --lk-w: min(420px, 76vw, 42vh);
   --sp-tide-h: 22vh;
-  --sp-portal-y: calc(39% - 50px);
+  /* the logo starts in the middle of the screen, where the countdown was, and the tide lifts it */
+  --sp-lift: calc(var(--sp-tide-h) * 0.5 + 24px);
+  --sp-portal-y: calc(50% - var(--sp-lift));
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -1626,7 +1639,7 @@ form > .callout-error {
   cursor: pointer;
   background: #021f45;
   /* failsafe: never block the form, even if scripts fail to load */
-  animation: splash-out 0.6s ease 9s forwards;
+  animation: splash-out 0.6s ease 10s forwards;
 }
 @keyframes splash-out {
   to { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -1721,17 +1734,30 @@ form > .callout-error {
 
 .sp-stage {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: 0;
   z-index: 5;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: calc(100% - var(--sp-tide-h));
-  padding: 0 16px 2vh;
+  padding: 0 16px;
   text-align: center;
+  pointer-events: none;
+  animation: sp-lift 1.5s cubic-bezier(0.3, 0.6, 0.3, 1) 3s forwards;
+}
+@keyframes sp-lift {
+  to { transform: translateY(calc(var(--sp-lift) * -1)); }
+}
+/* the logo sits exactly in the middle; the ribbon and the date hang below it */
+.sp-center {
+  position: relative;
+}
+.sp-caption {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
 }
 .lk {
   position: relative;
@@ -1744,7 +1770,7 @@ form > .callout-error {
   z-index: 2;
   /* keeps the white lettering crisp against the moving water */
   filter: drop-shadow(0 8px 22px rgba(1, 12, 30, 0.55));
-  animation: lk-float 4s ease-in-out 4.3s infinite;
+  animation: lk-float 4s ease-in-out 4.9s infinite;
 }
 @keyframes lk-float {
   0%, 100% { transform: translateY(0); }
@@ -1759,32 +1785,33 @@ form > .callout-error {
 
 /* ---------------------------------------------------------------- the countdown: drops and ripples */
 
+/* both in the middle of the screen, where the logo then forms */
 .lk-count,
 .lk-streams {
   position: absolute;
-  left: 24%;
-  top: 36%;
+  left: 50%;
+  top: 50%;
 }
 .lk-count {
-  z-index: 3;
+  z-index: 6;
   width: 0;
   height: 0;
 }
 .lk-tick {
-  --at: calc(0.3s + var(--k) * 0.36s); /* when this drop lands */
+  --at: calc(0.3s + var(--k) * 0.5s); /* when this drop lands */
   position: absolute;
 }
 .lk-tick-drop {
   position: absolute;
-  top: -22px;
-  left: -8px;
-  width: 16px;
-  height: 22px;
+  top: -26px;
+  left: -10px;
+  width: 20px;
+  height: 26px;
   border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
   background: radial-gradient(circle at 40% 62%, #ffffff, #bdf0ff 45%, #22b8e8);
   box-shadow: 0 0 14px rgba(160, 230, 255, 0.9);
   opacity: 0;
-  animation: lk-tick-fall 0.3s cubic-bezier(0.55, 0.05, 0.85, 0.35) calc(var(--k) * 0.36s) both;
+  animation: lk-tick-fall 0.3s cubic-bezier(0.55, 0.05, 0.85, 0.35) calc(var(--k) * 0.5s) both;
 }
 @keyframes lk-tick-fall {
   0% { opacity: 0; transform: translateY(-62vh) scaleY(1.4); }
@@ -1794,10 +1821,10 @@ form > .callout-error {
 }
 .lk-tick-ring {
   position: absolute;
-  top: -60px;
-  left: -60px;
-  width: 120px;
-  height: 120px;
+  top: -80px;
+  left: -80px;
+  width: 160px;
+  height: 160px;
   border: 2.5px solid rgba(200, 245, 255, 0.9);
   border-radius: 50%;
   box-shadow: 0 0 18px rgba(95, 211, 243, 0.45), inset 0 0 18px rgba(95, 211, 243, 0.3);
@@ -1817,15 +1844,15 @@ form > .callout-error {
   position: absolute;
   top: 0;
   left: 0;
-  font-size: 3.2rem;
+  font-size: clamp(4rem, 15vmin, 6.5rem);
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: #fff;
-  text-shadow: 0 0 22px rgba(95, 211, 243, 0.95), 0 0 2px #fff;
+  text-shadow: 0 0 26px rgba(95, 211, 243, 0.95), 0 0 2px #fff;
   opacity: 0;
   translate: -50% -50%;
-  animation: lk-tick-num 0.52s cubic-bezier(0.2, 0.7, 0.3, 1) var(--at) both;
+  animation: lk-tick-num 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) var(--at) both;
 }
 @keyframes lk-tick-num {
   0% { opacity: 0; transform: scale(0.4); }
@@ -1844,13 +1871,13 @@ form > .callout-error {
   border-radius: 50%;
   box-shadow: 0 0 30px rgba(95, 211, 243, 0.6);
   opacity: 0;
-  animation: lk-break 1.2s cubic-bezier(0.15, 0.6, 0.25, 1) 1.02s both;
+  animation: lk-break 1.2s cubic-bezier(0.15, 0.6, 0.25, 1) 1.62s both;
 }
 .lk-break.is-wide {
   border-width: 2px;
   border-color: rgba(253, 214, 90, 0.8);
   animation-duration: 1.4s;
-  animation-delay: 1.12s;
+  animation-delay: 1.72s;
 }
 @keyframes lk-break {
   0% { opacity: 0; transform: scale(0.1); }
@@ -1867,7 +1894,7 @@ form > .callout-error {
   background: #d6f6ff;
   box-shadow: 0 0 8px rgba(160, 230, 255, 0.9);
   opacity: 0;
-  animation: lk-crown 0.75s cubic-bezier(0.15, 0.7, 0.3, 1) 1.02s both;
+  animation: lk-crown 0.75s cubic-bezier(0.15, 0.7, 0.3, 1) 1.62s both;
 }
 .lk-crown i:nth-child(3n) {
   background: var(--gold-300);
@@ -1882,7 +1909,7 @@ form > .callout-error {
 /* ---------------------------------------------------------------- streams spiralling into the drop */
 
 .lk-streams {
-  z-index: 1;
+  z-index: 4;
   width: 220vmax;
   height: 220vmax;
   overflow: visible;
@@ -1918,11 +1945,11 @@ form > .callout-error {
 .lk-sky,
 .lk-gold {
   clip-path: polygon(0 100%, 0 100%, 0 100%);
-  animation: lk-pour 0.6s cubic-bezier(0.25, 0.8, 0.3, 1) 1.55s forwards;
+  animation: lk-pour 0.6s cubic-bezier(0.25, 0.8, 0.3, 1) 2.15s forwards;
 }
 .lk-gold {
   animation-duration: 0.65s;
-  animation-delay: 1.7s;
+  animation-delay: 2.3s;
 }
 @keyframes lk-pour {
   to { clip-path: polygon(0 100%, 210% 100%, 0 -110%); }
@@ -1930,7 +1957,7 @@ form > .callout-error {
 /* the navy drop fills up like water, with a bright waterline rising through it */
 .lk-navy {
   clip-path: inset(100% 0 0 0);
-  animation: lk-fill 0.65s cubic-bezier(0.3, 0.7, 0.3, 1) 1.9s forwards;
+  animation: lk-fill 0.65s cubic-bezier(0.3, 0.7, 0.3, 1) 2.5s forwards;
 }
 @keyframes lk-fill {
   to { clip-path: inset(0 0 0 0); }
@@ -1938,8 +1965,8 @@ form > .callout-error {
 .lk-fillline {
   position: absolute;
   overflow: hidden;
-  -webkit-mask: url('/brand/layers/navy.png') 0 0 / 100% 100% no-repeat;
-  mask: url('/brand/layers/navy.png') 0 0 / 100% 100% no-repeat;
+  -webkit-mask: url('/brand/layers/navy.svg') 0 0 / 100% 100% no-repeat;
+  mask: url('/brand/layers/navy.svg') 0 0 / 100% 100% no-repeat;
 }
 .lk-fillline i {
   position: absolute;
@@ -1949,7 +1976,7 @@ form > .callout-error {
   height: 4%;
   background: linear-gradient(180deg, rgba(190, 245, 255, 0.95), rgba(95, 211, 243, 0));
   opacity: 0;
-  animation: lk-waterline 0.65s cubic-bezier(0.3, 0.7, 0.3, 1) 1.9s both;
+  animation: lk-waterline 0.65s cubic-bezier(0.3, 0.7, 0.3, 1) 2.5s both;
 }
 @keyframes lk-waterline {
   0% { opacity: 0; top: 100%; }
@@ -1960,7 +1987,7 @@ form > .callout-error {
 .lk-seal {
   opacity: 0;
   transform: translateX(260%) rotate(300deg);
-  animation: lk-roll 1s cubic-bezier(0.22, 0.8, 0.3, 1) 2.1s forwards;
+  animation: lk-roll 1s cubic-bezier(0.22, 0.8, 0.3, 1) 2.7s forwards;
 }
 @keyframes lk-roll {
   0% { opacity: 0; transform: translateX(260%) rotate(300deg); }
@@ -1983,7 +2010,7 @@ form > .callout-error {
   background: linear-gradient(90deg, rgba(200, 246, 255, 0.85), rgba(95, 211, 243, 0.4) 35%, transparent);
   clip-path: inset(0 0 0 100%);
   opacity: 0;
-  animation: lk-wake 1s cubic-bezier(0.22, 0.8, 0.3, 1) 2.1s both;
+  animation: lk-wake 1s cubic-bezier(0.22, 0.8, 0.3, 1) 2.7s both;
 }
 @keyframes lk-wake {
   0% { opacity: 0; clip-path: inset(0 0 0 100%); }
@@ -1995,11 +2022,11 @@ form > .callout-error {
   border: 2px solid rgba(143, 230, 255, 0.9);
   border-radius: 50%;
   opacity: 0;
-  animation: lk-ring 1s ease-out 3.05s both;
+  animation: lk-ring 1s ease-out 3.65s both;
 }
 .lk-seal-ring + .lk-seal-ring {
   border-color: rgba(255, 226, 122, 0.85);
-  animation-delay: 3.27s;
+  animation-delay: 3.87s;
 }
 @keyframes lk-ring {
   0% { opacity: 0; transform: scale(0.96); }
@@ -2013,11 +2040,11 @@ form > .callout-error {
 .lk-S2 {
   clip-path: inset(0 0 100% 0);
   transform: translateY(100%);
-  animation: lk-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 2.65s forwards;
+  animation: lk-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 3.25s forwards;
 }
-.lk-W { animation-delay: 2.73s; }
-.lk-S1 { animation-delay: 2.81s; }
-.lk-S2 { animation-delay: 2.89s; }
+.lk-W { animation-delay: 3.33s; }
+.lk-S1 { animation-delay: 3.41s; }
+.lk-S2 { animation-delay: 3.49s; }
 @keyframes lk-rise {
   to { clip-path: inset(0 0 0 0); transform: none; }
 }
@@ -2026,9 +2053,9 @@ form > .callout-error {
 .lk-O {
   opacity: 0;
   transform: scale(1.5);
-  animation: lk-stamp 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) 3.05s forwards;
+  animation: lk-stamp 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) 3.65s forwards;
 }
-.lk-O { animation-delay: 3.18s; }
+.lk-O { animation-delay: 3.78s; }
 @keyframes lk-stamp {
   0% { opacity: 0; transform: scale(1.5); filter: brightness(2); }
   60% { opacity: 1; filter: brightness(1.3); }
@@ -2038,11 +2065,11 @@ form > .callout-error {
 .lk-line1,
 .lk-line2 {
   clip-path: inset(0 100% 0 0);
-  animation: lk-wipe 0.55s cubic-bezier(0.4, 0, 0.2, 1) 3.35s forwards;
+  animation: lk-wipe 0.55s cubic-bezier(0.4, 0, 0.2, 1) 3.95s forwards;
 }
 .lk-line2 {
   animation-duration: 0.45s;
-  animation-delay: 3.55s;
+  animation-delay: 4.15s;
 }
 @keyframes lk-wipe {
   to { clip-path: inset(0 0 0 0); }
@@ -2051,14 +2078,14 @@ form > .callout-error {
 .lk-shine {
   position: absolute;
   inset: 0;
-  -webkit-mask: url('/brand/lockup.png') center / 100% 100% no-repeat;
-  mask: url('/brand/lockup.png') center / 100% 100% no-repeat;
+  -webkit-mask: url('/brand/lockup.svg') center / 100% 100% no-repeat;
+  mask: url('/brand/lockup.svg') center / 100% 100% no-repeat;
   background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, 0.85) 50%, transparent 64%);
   /* a slanted gradient that repeats would leak into the corner of the logo, so draw it once */
   background-repeat: no-repeat;
   background-size: 300% 100%;
   background-position: 150% 0;
-  animation: lk-shine 1s ease-in-out 3.95s both;
+  animation: lk-shine 1s ease-in-out 4.55s both;
   pointer-events: none;
 }
 @keyframes lk-shine {
@@ -2076,7 +2103,7 @@ form > .callout-error {
   background: radial-gradient(circle at 40% 60%, #ffffff, #8fe6ff 60%, #22b8e8);
   box-shadow: 0 0 10px rgba(143, 230, 255, 0.9);
   opacity: 0;
-  animation: lk-drip 0.7s cubic-bezier(0.55, 0, 0.9, 0.4) 3.1s both;
+  animation: lk-drip 0.7s cubic-bezier(0.55, 0, 0.9, 0.4) 3.7s both;
 }
 @keyframes lk-drip {
   0% { opacity: 0; transform: translateY(0) scale(0.4); }
@@ -2102,8 +2129,8 @@ form > .callout-error {
   box-shadow: 0 10px 34px -8px rgba(253, 197, 0, 0.85);
   clip-path: inset(0 50% 0 50% round 999px);
   animation:
-    sp-unfurl 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 3.85s forwards,
-    gold-sheen 2.6s linear 4.5s infinite;
+    sp-unfurl 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 4.45s forwards,
+    gold-sheen 2.6s linear 5.1s infinite;
 }
 @keyframes sp-unfurl {
   to { clip-path: inset(0 0 0 0 round 999px); }
@@ -2116,7 +2143,7 @@ form > .callout-error {
   text-transform: uppercase;
   color: var(--aqua-300);
   text-shadow: 0 2px 12px rgba(1, 12, 30, 0.6);
-  animation: sp-fade-up 0.7s ease 4.15s both;
+  animation: sp-fade-up 0.7s ease 4.75s both;
 }
 .sp-date span {
   white-space: nowrap;
@@ -2133,7 +2160,7 @@ form > .callout-error {
   height: var(--sp-tide-h);
   /* fully below the screen, wave crests included */
   transform: translateY(calc(100% + 80px));
-  animation: sp-tide 1.5s cubic-bezier(0.3, 0.6, 0.3, 1) 2.4s forwards;
+  animation: sp-tide 1.5s cubic-bezier(0.3, 0.6, 0.3, 1) 3s forwards;
 }
 @keyframes sp-tide {
   to { transform: none; }
@@ -2485,5 +2512,363 @@ form > .callout-error {
   .lk-streams,
   .lk-drip {
     display: none;
+  }
+}
+
+/* =====================================================================
+   Feedback form & Certificate of Participation (/feedback)
+   Same look as the registration form, with calmer motion: still water, no glints or shimmer.
+   ===================================================================== */
+
+.ocean.is-calm .wave-track {
+  animation: none;
+}
+.page-calm .hero-lockup::after {
+  display: none;
+}
+.page-calm .launch-badge,
+.page-calm .launch-badge svg,
+.page-calm .form-card::before,
+.page-calm .progress span {
+  animation: none;
+}
+
+.hero-title {
+  margin: 16px 0 0;
+  font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+  font-weight: 800;
+  line-height: 1.25;
+  color: #fff;
+  text-shadow: 0 2px 14px rgba(1, 12, 30, 0.45);
+}
+.hero-title span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--aqua-300);
+}
+
+/* how it works: three equal tiles */
+.how-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 460px;
+  margin: 22px auto 0;
+  padding: 0;
+  list-style: none;
+}
+.how-steps li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 14px 8px 12px;
+  text-align: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+}
+.how-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  color: var(--gold-ink);
+  background: linear-gradient(135deg, var(--gold-300), var(--gold-500));
+}
+.how-steps b {
+  font-size: 0.92rem;
+}
+.how-steps small {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* the name as the certificate will print it: navy on white paper, in light and dark mode alike */
+.cert-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -6px 0 20px;
+  padding: 12px 16px 12px 19px;
+  background: #ffffff;
+  border: 1px solid #d6e4ef;
+  border-radius: 12px;
+  box-shadow: inset 3px 0 0 #fdc60c;
+}
+.cert-name small {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #62778c;
+}
+.cert-name b {
+  font-family: var(--font-cert), Georgia, serif;
+  font-size: clamp(1.15rem, 3.2vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: #1e3568;
+  overflow-wrap: anywhere;
+}
+.cert-name.is-empty b {
+  opacity: 0.3;
+}
+
+/* choices in one column (five or more long options), and tick-boxes */
+.choices.cols-1 {
+  grid-template-columns: 1fr;
+}
+.choice-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: transparent;
+  background: var(--card);
+  border: 2px solid var(--line-strong);
+  border-radius: 7px;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.choice.is-check.is-checked .choice-box {
+  color: #fff;
+  background: linear-gradient(135deg, var(--aqua-400), var(--ocean-500));
+  border-color: transparent;
+}
+
+/* ratings: every statement on the left, every 1–5 scale in one column on the right */
+.rating-legend {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 10px 12px;
+  list-style: none;
+  background: var(--card-soft);
+  border-radius: 12px;
+}
+.rating-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink-2);
+}
+.rating-legend b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0.8rem;
+  color: var(--accent);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rating-legend small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.rating-row {
+  padding: 16px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rating-row:last-child {
+  border-bottom: 0;
+}
+.rating-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 24px;
+}
+.rating-inner:focus {
+  outline: none;
+}
+.rating-label {
+  margin: 0;
+}
+.rating-scale {
+  display: grid;
+  grid-template-columns: repeat(5, 44px);
+  gap: 6px;
+}
+.rating-opt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  font-weight: 800;
+  color: var(--ink-2);
+  background: var(--input);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.rating-opt:hover {
+  border-color: var(--line-strong);
+}
+.rating-opt input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rating-opt:has(input:focus-visible) {
+  border-color: var(--aqua-500);
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+.rating-opt.is-checked {
+  color: #fff;
+  background: linear-gradient(135deg, var(--aqua-400), var(--ocean-500));
+  border-color: transparent;
+  box-shadow: 0 8px 16px -8px rgba(10, 105, 184, 0.8);
+}
+.has-error .rating-opt {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+}
+.rating-chosen {
+  grid-column: 1 / -1;
+  min-height: 1.2em;
+  margin-top: 5px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--accent);
+}
+.rating-row .field-error {
+  margin-top: 4px;
+}
+
+/* the certificate, issued */
+.cert-card {
+  padding-top: 36px;
+}
+.cert-card .success-title {
+  margin-top: 0;
+}
+.cert-preview {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto 20px;
+  aspect-ratio: 792 / 612;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--card-soft);
+  box-shadow: 0 18px 40px -18px rgba(2, 21, 48, 0.45), 0 0 0 1px var(--line);
+}
+.cert-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.cert-loading .spinner {
+  flex: none;
+  border-color: var(--line);
+  border-top-color: var(--accent);
+}
+.cert-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.cert-preview.is-loaded {
+  background: #fff;
+}
+.cert-preview.is-loaded img {
+  opacity: 1;
+}
+.cert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 22px;
+}
+.cert-card > .btn-primary {
+  margin-top: 4px;
+}
+
+/* before the launch */
+.closed-card {
+  padding: 44px 32px 36px;
+  text-align: center;
+}
+.closed-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--aqua-400), var(--ocean-500));
+  border-radius: 50% 0 50% 50%;
+  transform: rotate(-45deg);
+}
+.closed-icon svg {
+  transform: rotate(45deg);
+}
+
+@container form (max-width: 580px) {
+  .rating-inner {
+    grid-template-columns: 1fr;
+    row-gap: 10px;
+  }
+  .rating-scale {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  /* the scale's meaning as a short list */
+  .rating-legend {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 10px 12px;
+  }
+  .rating-legend li span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
+  }
+  .rating-legend b {
+    width: 22px;
+    height: 22px;
+  }
+  /* three steps: each label sits under its drop, so all three fit side by side */
+  .stepper.is-three .step {
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 4px;
+    text-align: center;
+  }
+  .cert-actions {
+    flex-direction: column;
+  }
+  .cert-actions .btn,
+  .cert-card > .btn-primary {
+    width: 100%;
   }
 }

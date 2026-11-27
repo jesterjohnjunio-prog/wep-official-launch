@@ -53,7 +53,7 @@ export function emailStatus() {
 }
 
 let cached: { key: string; transport: Transporter } | undefined;
-function transport() {
+export function transport() {
   const s = settings();
   const key = `${s.host}|${s.port}|${s.user}|${s.pass}`;
   if (cached?.key !== key) {
@@ -95,6 +95,22 @@ const FILES: Record<ArtImage, { file: string; type: string }> = {
 };
 const art = new Map<string, Buffer>();
 
+/** One of the email's artwork files from public/email (read once, then kept). */
+export async function readArt(file: string) {
+  let content = art.get(file);
+  if (!content) {
+    content = await readFile(path.join(process.cwd(), 'public', 'email', file));
+    art.set(file, content);
+  }
+  return content;
+}
+
+/** The From and Reply-To of every email the site sends. */
+export function senderFields() {
+  const s = settings();
+  return { from: s.from, ...(s.replyTo ? { replyTo: s.replyTo } : {}) };
+}
+
 async function images(d: ConfirmationEmailData) {
   const out = new Map<EmailImage, { content: Buffer; type: string; file: string }>();
   for (const name of emailImages(d)) {
@@ -104,12 +120,7 @@ async function images(d: ConfirmationEmailData) {
       continue;
     }
     const { file, type } = FILES[name as ArtImage];
-    let content = art.get(file);
-    if (!content) {
-      content = await readFile(path.join(process.cwd(), 'public', 'email', file));
-      art.set(file, content);
-    }
-    out.set(name, { content, type, file });
+    out.set(name, { content: await readArt(file), type, file });
   }
   return out;
 }

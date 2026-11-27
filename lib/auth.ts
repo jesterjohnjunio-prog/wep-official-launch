@@ -20,6 +20,9 @@ function secret() {
 
 const sign = (payload: string) => createHmac('sha256', secret()).update(payload).digest('base64url');
 
+/** A 32-byte key for one purpose (certificate links, certificate numbers), derived from the session secret. */
+export const deriveKey = (purpose: string) => createHmac('sha256', secret()).update(`key:${purpose}`).digest();
+
 function safeEqual(a: string, b: string) {
   const ha = createHash('sha256').update(a).digest();
   const hb = createHash('sha256').update(b).digest();
