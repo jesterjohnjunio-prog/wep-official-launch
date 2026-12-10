@@ -129,7 +129,7 @@ const cid = (name: EmailImage) => `${name}@wep-official-launch`;
 
 // ---------------------------------------------------------------- sending
 
-export function confirmationDataFrom(r: Registration): ConfirmationEmailData {
+export function confirmationDataFrom(r: Registration, onlineLink = ''): ConfirmationEmailData {
   return {
     ref: r.ref,
     barangay: r.barangay,
@@ -138,6 +138,8 @@ export function confirmationDataFrom(r: Registration): ConfirmationEmailData {
     focalEmail: r.focalEmail,
     brgyEmail: r.brgyEmail,
     willAttend: r.willAttend,
+    mode: r.mode,
+    onlineLink: r.mode === 'Online' ? onlineLink : '',
     attendees: r.willAttend === 'Yes' ? r.attendees.map((a) => ({ slot: a.slot, name: a.name })) : [],
   };
 }
@@ -175,7 +177,14 @@ export async function sendConfirmationEmail(d: ConfirmationEmailData, opts: { si
         ? [
             {
               filename: inviteFileName(d.ref),
-              content: buildInvite({ ref: d.ref, barangay: d.barangay, city: d.city, attendees: d.attendees.map((a) => a.name) }),
+              content: buildInvite({
+                ref: d.ref,
+                barangay: d.barangay,
+                city: d.city,
+                attendees: d.attendees.map((a) => a.name),
+                online: d.mode === 'Online',
+                link: d.onlineLink,
+              }),
               contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
             },
           ]

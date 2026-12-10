@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { findById } from '@/lib/airtable';
 import { isAuthenticated } from '@/lib/auth';
+import { getSettings } from '@/lib/settings';
 import { confirmationDataFrom, previewConfirmationEmail, recipientsOf, siteUrl } from '@/lib/email/send';
 import type { ConfirmationEmailData } from '@/lib/email/template';
 
@@ -23,7 +24,8 @@ const SAMPLE: ConfirmationEmailData = {
 
 /**
  * The confirmation email as a web page, for organizers: /api/email/preview shows it with sample
- * details (?no for the "not attending" version), /api/email/preview?id=rec… with a real
+ * details (?no for the "not attending" version, ?online for the online one, ?online&link for the
+ * email that delivers the link), /api/email/preview?id=rec… with a real
  * registration's. Dashboard sign-in required.
  */
 export async function GET(req: Request) {
@@ -32,11 +34,16 @@ export async function GET(req: Request) {
   }
   const params = new URL(req.url).searchParams;
   const id = params.get('id');
-  let data: ConfirmationEmailData = params.has('no') ? { ...SAMPLE, willAttend: 'No', attendees: [] } : SAMPLE;
+  const onlineLink = await getSettings().then((s) => s.onlineLink).catch(() => '');
+  let data: ConfirmationEmailData = params.has('no')
+    ? { ...SAMPLE, willAttend: 'No', attendees: [] }
+    : params.has('online')
+      ? { ...SAMPLE, mode: 'Online', onlineLink, linkNotice: params.has('link') }
+      : SAMPLE;
   if (id) {
     const reg = await findById(id).catch(() => null);
     if (!reg) return NextResponse.json({ message: 'Registration not found.' }, { status: 404 });
-    data = confirmationDataFrom(reg);
+    data = confirmationDataFrom(reg, onlineLink);
   }
   const { subject, html } = await previewConfirmationEmail(data, siteUrl(req));
   const { to, cc } = recipientsOf(data);

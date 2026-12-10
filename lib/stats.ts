@@ -10,12 +10,14 @@ export interface Filters {
   province: string;
   city: string;
   attend: '' | 'Yes' | 'No';
+  /** How attending barangays join: onsite or online. */
+  mode: '' | 'Onsite' | 'Online';
   /** Check-in at the launch: "yes" = at least one attendee scanned in, "no" = attending but nobody scanned yet. */
   checkin: '' | 'yes' | 'no';
   range: RangeKey;
 }
 
-export const EMPTY_FILTERS: Filters = { q: '', province: '', city: '', attend: '', checkin: '', range: 'all' };
+export const EMPTY_FILTERS: Filters = { q: '', province: '', city: '', attend: '', mode: '', checkin: '', range: 'all' };
 
 export const RANGE_LABELS: Record<RangeKey, string> = {
   all: 'All time',
@@ -38,6 +40,7 @@ export function dayKey(iso: string | Date) {
 
 export function filtersFromParams(p: URLSearchParams): Filters {
   const attend = p.get('attend');
+  const mode = p.get('mode');
   const checkin = p.get('checkin');
   const range = p.get('range') as RangeKey | null;
   return {
@@ -45,6 +48,7 @@ export function filtersFromParams(p: URLSearchParams): Filters {
     province: p.get('province') ?? '',
     city: p.get('city') ?? '',
     attend: attend === 'Yes' || attend === 'No' ? attend : '',
+    mode: mode === 'Onsite' || mode === 'Online' ? mode : '',
     checkin: checkin === 'yes' || checkin === 'no' ? checkin : '',
     range: range && range in RANGE_LABELS ? range : 'all',
   };
@@ -62,6 +66,7 @@ export function describeFilters(f: Filters) {
   if (f.province) parts.push(f.province);
   if (f.city) parts.push(f.city);
   if (f.attend) parts.push(f.attend === 'Yes' ? 'Attending' : 'Not attending');
+  if (f.mode) parts.push(f.mode);
   if (f.checkin) parts.push(f.checkin === 'yes' ? 'Checked in' : 'Not checked in yet');
   if (f.q) parts.push(`Search: "${f.q}"`);
   return parts.length ? parts.join(' · ') : 'All registrations';
@@ -78,6 +83,7 @@ export function applyFilters(rows: Registration[], f: Filters, now = new Date())
     if (f.province && r.province !== f.province) return false;
     if (f.city && r.city !== f.city) return false;
     if (f.attend && r.willAttend !== f.attend) return false;
+    if (f.mode && r.mode !== f.mode) return false;
     if (f.checkin === 'yes' && !checkedIn(r)) return false;
     if (f.checkin === 'no' && (r.willAttend !== 'Yes' || checkedIn(r))) return false;
     if (since && dayKey(r.submittedAt) < since) return false;
@@ -117,6 +123,12 @@ export interface Stats {
   attending: number;
   notAttending: number;
   expectedAttendees: number;
+  /** Attendees coming in person (they count toward the onsite limit) and joining online. */
+  onsiteAttendees: number;
+  onlineAttendees: number;
+  /** Barangays attending online, and those that still need the link emailed. */
+  onlineBarangays: number;
+  onlineLinkPending: number;
   gender: { label: string; value: number }[];
   pwd: number;
   attendeesCounted: number;
@@ -160,6 +172,10 @@ export function computeStats(rows: Registration[]): Stats {
     attending: attendingRows.length,
     notAttending: rows.filter((r) => r.willAttend === 'No').length,
     expectedAttendees: attendees.length,
+    onsiteAttendees: attendingRows.filter((r) => r.mode !== 'Online').flatMap((r) => r.attendees).length,
+    onlineAttendees: attendingRows.filter((r) => r.mode === 'Online').flatMap((r) => r.attendees).length,
+    onlineBarangays: attendingRows.filter((r) => r.mode === 'Online').length,
+    onlineLinkPending: attendingRows.filter((r) => r.mode === 'Online' && !r.onlineLinkSentAt && r.focalEmail).length,
     gender: GENDERS.map((g) => ({ label: g.value, value: attendees.filter((a) => a.gender === g.value).length })),
     pwd: attendees.filter((a) => a.pwd === 'Yes').length,
     attendeesCounted: attendees.length,

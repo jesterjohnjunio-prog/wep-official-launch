@@ -24,6 +24,8 @@ function registrationRows(rows: Registration[]): Row[] {
       'Focal Person Contact Number': r.focalContact,
       'Focal Person Email': r.focalEmail,
       'Will Attend': r.willAttend,
+      'Attendance Mode': r.mode,
+      'Online Link Sent At': r.onlineLinkSentAt ? formatDateTime(r.onlineLinkSentAt) : '',
       'No. of Attendees': r.willAttend === 'Yes' ? r.attendees.length : 0,
       'Attendee 1 Name': a1?.name ?? '',
       'Attendee 1 Contact Number': a1?.contact ?? '',
@@ -52,6 +54,7 @@ function attendeeRows(rows: Registration[]): Row[] {
         'Contact Number': a.contact,
         Gender: a.gender,
         PWD: a.pwd,
+        Mode: r.mode,
         'Checked In': a.attended ? formatDateTime(a.checkedInAt) || 'Yes' : '',
         Barangay: r.barangay,
         'City/Municipality': r.city,
@@ -87,7 +90,7 @@ export function registrationsCsv(rows: Registration[]) {
 }
 
 export function attendeesCsv(rows: Registration[]) {
-  const headers = ['No.', 'Attendee Name', 'Contact Number', 'Gender', 'PWD', 'Checked In', 'Barangay', 'City/Municipality', 'Province', 'Reference No.'];
+  const headers = ['No.', 'Attendee Name', 'Contact Number', 'Gender', 'PWD', 'Mode', 'Checked In', 'Barangay', 'City/Municipality', 'Province', 'Reference No.'];
   return toCsv(attendeeRows(rows), headers);
 }
 
@@ -95,7 +98,7 @@ function emptyRegistration(): Registration {
   return {
     id: '', ref: '', submittedAt: '', consent: '', province: '', city: '', barangay: '', hallAddress: '',
     brgyContact: '', brgyEmail: '', chairperson: '', focalPerson: '', focalContact: '', focalEmail: '',
-    willAttend: '', attendeeCount: 0, attendees: [],
+    willAttend: '', mode: '', onlineLinkSentAt: '', attendeeCount: 0, attendees: [],
   };
 }
 
@@ -138,7 +141,7 @@ async function fetchImage(origin: string, path: string) {
   }
 }
 
-export async function buildWorkbook(rows: Registration[], filterLabel: string, origin: string) {
+export async function buildWorkbook(rows: Registration[], filterLabel: string, origin: string, onsiteLimit: number | null = null) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'MWSS RO Water Efficiency Program';
   wb.created = new Date();
@@ -206,9 +209,11 @@ export async function buildWorkbook(rows: Registration[], filterLabel: string, o
     ['Will attend', stats.attending],
     ['Will not attend', stats.notAttending],
     ['Expected attendees', stats.expectedAttendees],
+    ['Onsite attendees', stats.onsiteAttendees],
+    ['Online attendees', stats.onlineAttendees],
     ['Attendees checked in at the launch', stats.checkedIn],
     ['Barangays checked in', stats.barangaysCheckedIn],
-    ['Target capacity', EVENT.capacity],
+    ['Onsite limit (set in the dashboard)', onsiteLimit ?? 'No limit'],
     ['Women attendees', stats.gender.find((g) => g.label === 'Female')?.value ?? 0],
     ['PWD attendees', stats.pwd],
     ['Possible duplicate registrations', stats.duplicates],
@@ -240,7 +245,7 @@ export async function buildWorkbook(rows: Registration[], filterLabel: string, o
     wb,
     'Attendees',
     att,
-    ['No.', 'Attendee Name', 'Contact Number', 'Gender', 'PWD', 'Checked In', 'Barangay', 'City/Municipality', 'Province', 'Reference No.'],
+    ['No.', 'Attendee Name', 'Contact Number', 'Gender', 'PWD', 'Mode', 'Checked In', 'Barangay', 'City/Municipality', 'Province', 'Reference No.'],
     { 'No.': 6, 'Attendee Name': 30, Barangay: 26, PWD: 8, 'Checked In': 22 },
   );
 

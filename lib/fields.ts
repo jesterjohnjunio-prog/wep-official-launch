@@ -16,6 +16,7 @@ export const F = {
   focalContact: 'Focal Person Contact Number',
   focalEmail: 'Focal Person Email',
   willAttend: 'Will Attend',
+  mode: 'Attendance Mode',
   attendeeCount: 'No. of Attendees',
   a1Name: 'Attendee 1 Name',
   a1Contact: 'Attendee 1 Contact Number',
@@ -29,6 +30,7 @@ export const F = {
   a1CheckedInAt: 'Attendee 1 Checked In At',
   a2Attended: 'Attendee 2 Attended',
   a2CheckedInAt: 'Attendee 2 Checked In At',
+  onlineLinkSentAt: 'Online Link Sent At',
 } as const;
 
 export const ATTENDEE_FIELDS = [
@@ -76,6 +78,12 @@ export const FIELD_SPECS: FieldSpec[] = [
     description: `Will representative/s attend the ${EVENT.title} on ${EVENT.dateEn}?`,
     options: yesNo(),
   },
+  {
+    name: F.mode,
+    type: 'singleSelect',
+    description: 'Onsite (QR ticket, counts toward the onsite limit) or Online (the link is emailed).',
+    options: choices(['Onsite', 'Online'], ['blueLight2', 'purpleLight2']),
+  },
   { name: F.attendeeCount, type: 'number', options: { precision: 0 } },
   { name: F.a1Name, type: 'singleLineText' },
   { name: F.a1Contact, type: 'phoneNumber' },
@@ -99,4 +107,10 @@ export const FIELD_SPECS: FieldSpec[] = [
       options: { dateFormat: { name: 'local' }, timeFormat: { name: '12hour' }, timeZone: 'Asia/Manila' },
     },
   ]),
+  {
+    name: F.onlineLinkSentAt,
+    type: 'dateTime',
+    description: 'When the online link was emailed to this barangay (online registrations).',
+    options: { dateFormat: { name: 'local' }, timeFormat: { name: '12hour' }, timeZone: 'Asia/Manila' },
+  },
 ];

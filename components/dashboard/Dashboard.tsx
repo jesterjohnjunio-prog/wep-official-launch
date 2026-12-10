@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LOCKUP } from '@/lib/brand-layers';
 import { EVENT, LOCATIONS, PROVINCES, type Province, venueEn } from '@/lib/config';
+import AttendanceSettings from './AttendanceSettings';
 import {
   applyFilters,
   computeStats,
@@ -40,6 +41,7 @@ export default function Dashboard() {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [setup, setSetup] = useState<{ busy: boolean; message: string; ok?: boolean }>({ busy: false, message: '' });
   const [printing, setPrinting] = useState(false);
+  const [onsiteLimit, setOnsiteLimit] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,6 +86,8 @@ export default function Dashboard() {
   const filtered = useMemo(() => applyFilters(records, filters), [records, filters]);
   const stats = useMemo(() => computeStats(filtered), [filtered]);
   const dupKeys = useMemo(() => findDuplicates(records), [records]);
+  // across every registration, whatever the filters: who still needs the online link
+  const allStats = useMemo(() => computeStats(records), [records]);
 
   const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) =>
     setFilters((f) => ({ ...f, [key]: value, ...(key === 'province' ? { city: '' } : {}) }));
@@ -131,7 +135,8 @@ export default function Dashboard() {
     ink: i === 0 ? 'light' : 'dark',
   }));
   const attendSegments: Segment[] = [
-    { key: 'yes', label: 'Attending', value: stats.attending, color: 'var(--s1)', ink: 'light' },
+    { key: 'onsite', label: 'Attending onsite', value: stats.attending - stats.onlineBarangays, color: 'var(--s1)', ink: 'light' },
+    { key: 'online', label: 'Attending online', value: stats.onlineBarangays, color: 'var(--s2)', ink: 'dark' },
     { key: 'no', label: 'Not attending', value: stats.notAttending, color: 'var(--de-emph)', ink: 'muted' },
   ];
   const pwdSegments: Segment[] = [
@@ -217,6 +222,13 @@ export default function Dashboard() {
           </p>
         )}
 
+        <AttendanceSettings
+          pendingLink={allStats.onlineLinkPending}
+          onlineBarangays={allStats.onlineBarangays}
+          onChanged={() => void load()}
+          onLimit={setOnsiteLimit}
+        />
+
         <section className="toolbar no-print" aria-label="Filters and export">
           <div className="filters">
             <label className="filter">
@@ -269,6 +281,14 @@ export default function Dashboard() {
                 <option value="">All responses</option>
                 <option value="Yes">Attending</option>
                 <option value="No">Not attending</option>
+              </select>
+            </label>
+            <label className="filter">
+              <span>Mode</span>
+              <select value={filters.mode} onChange={(e) => setFilter('mode', e.target.value as Filters['mode'])}>
+                <option value="">Onsite &amp; online</option>
+                <option value="Onsite">Onsite</option>
+                <option value="Online">Online</option>
               </select>
             </label>
             <label className="filter">
@@ -327,9 +347,18 @@ export default function Dashboard() {
               <StatTile hero label="Registered barangays" value={stats.total} note={plural(citiesCovered, 'city / municipality', 'cities / municipalities')} />
               <StatTile label="Confirmed attending" value={stats.attending} note={`${pct(stats.attending, stats.total)}% of registrations`} />
               <StatTile label="Not attending" value={stats.notAttending} note={`${pct(stats.notAttending, stats.total)}% of registrations`} />
-              <StatTile label="Expected attendees" value={stats.expectedAttendees} note={`Target ${EVENT.capacity} pax`}>
-                <Meter value={stats.expectedAttendees} max={EVENT.capacity} label="Expected attendees against target capacity" />
+              <StatTile
+                label="Onsite attendees"
+                value={stats.onsiteAttendees}
+                note={onsiteLimit == null ? 'No onsite limit set' : `Limit ${fmt(onsiteLimit)} pax · ${fmt(Math.max(0, onsiteLimit - stats.onsiteAttendees))} left`}
+              >
+                {onsiteLimit != null && <Meter value={stats.onsiteAttendees} max={onsiteLimit} label="Onsite attendees against the onsite limit" />}
               </StatTile>
+              <StatTile
+                label="Online attendees"
+                value={stats.onlineAttendees}
+                note={`${plural(stats.onlineBarangays, 'barangay', 'barangays')}${stats.onlineLinkPending ? ` · ${fmt(stats.onlineLinkPending)} without the link yet` : ''}`}
+              />
               <StatTile
                 label="Checked in"
                 value={stats.checkedIn}

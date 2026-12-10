@@ -45,6 +45,7 @@ const FLASH: Record<Outcome, Flash> = {
   undone: 'warn',
   already: 'warn',
   'not-attending': 'bad',
+  online: 'warn',
   'not-found': 'bad',
   invalid: 'bad',
   error: 'bad',
@@ -57,6 +58,7 @@ const HISTORY_LABEL: Record<Outcome, string> = {
   already: 'Already checked in',
   undone: 'Check-in undone',
   'not-attending': 'Replied “not attending”',
+  online: 'Registered online',
   'not-found': 'Not registered',
   invalid: 'Not a ticket',
   error: 'Error',
@@ -203,6 +205,11 @@ function ResultCard({
       tone: 'bad',
       title: 'Replied “not attending”',
       note: 'This barangay said no one would attend, so it has no attendee tickets. Please refer them to the WEP secretariat.',
+    },
+    online: {
+      tone: 'warn',
+      title: 'Registered to join online',
+      note: 'This barangay chose to attend online, so it has no onsite tickets and is not counted for onsite seats. If they came in person, please refer them to the WEP secretariat.',
     },
     'not-found': {
       tone: 'bad',
@@ -566,7 +573,9 @@ export default function CheckInDesk({ isAdmin }: { isAdmin: boolean }) {
                         {m.city} · {m.ref}
                       </span>
                     </div>
-                    {m.willAttend === 'Yes' && m.attendees.length ? (
+                    {m.willAttend === 'Yes' && m.mode === 'Online' ? (
+                      <p className="cell-sub">Registered to join online — no onsite tickets.</p>
+                    ) : m.willAttend === 'Yes' && m.attendees.length ? (
                       <AttendeeRows record={m} mode={mode} busy={busy} onAct={act} />
                     ) : (
                       <p className="cell-sub">Replied “not attending” — no attendee tickets.</p>

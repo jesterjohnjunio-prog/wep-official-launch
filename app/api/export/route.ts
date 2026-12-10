@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { listRegistrations } from '@/lib/airtable';
 import { isAuthenticated } from '@/lib/auth';
 import { attendeesCsv, buildWorkbook, registrationsCsv } from '@/lib/export';
+import { getSettings } from '@/lib/settings';
 import { applyFilters, dayKey, describeFilters, filtersFromParams } from '@/lib/stats';
 
 export const runtime = 'nodejs';
@@ -32,7 +33,8 @@ export async function GET(req: Request) {
       type = 'text/csv; charset=utf-8';
       filename = `${base}-Attendees-${stamp}.csv`;
     } else {
-      body = new Uint8Array(await buildWorkbook(rows, describeFilters(filters), url.origin));
+      const onsiteLimit = await getSettings().then((s) => s.onsiteLimit).catch(() => null);
+      body = new Uint8Array(await buildWorkbook(rows, describeFilters(filters), url.origin, onsiteLimit));
       type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       filename = `${base}-${stamp}.xlsx`;
     }

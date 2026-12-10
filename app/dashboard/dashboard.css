@@ -1320,3 +1320,91 @@ a.head-btn {
     break-before: page;
   }
 }
+
+/* ---------------------------------------------------------------- onsite & online settings */
+
+.settings-card {
+  margin-bottom: 16px;
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  background: var(--plane);
+  border-radius: 12px;
+}
+.setting-label {
+  display: block;
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-1);
+}
+.setting-label small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+.setting-row input {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--ink-1);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+.setting-row input:focus {
+  outline: 2px solid var(--s1);
+  outline-offset: 1px;
+}
+.setting-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.setting-status svg {
+  flex: none;
+  margin-top: 1px;
+}
+.setting-status.is-full {
+  color: var(--warning-ink);
+}
+.settings-note {
+  align-self: flex-start;
+  white-space: normal;
+}
+.status-online {
+  color: var(--s2);
+  background: color-mix(in srgb, var(--s2) 14%, transparent);
+}
+
+@media (max-width: 900px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+}

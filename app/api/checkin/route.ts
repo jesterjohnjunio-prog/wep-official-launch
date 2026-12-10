@@ -17,10 +17,12 @@ const toDesk = (r: Registration): DeskRecord => ({
   barangay: r.barangay,
   city: r.city,
   willAttend: r.willAttend,
+  mode: r.mode,
   attendees: r.attendees.map(({ slot, name, pwd, attended, checkedInAt }) => ({ slot, name, pwd, attended, checkedInAt })),
 });
 
-const expected = (rows: Registration[]) => rows.filter((r) => r.willAttend === 'Yes').flatMap((r) => r.attendees);
+/** The people expected at the door: attendees of barangays coming onsite. */
+const expected = (rows: Registration[]) => rows.filter((r) => r.willAttend === 'Yes' && r.mode !== 'Online').flatMap((r) => r.attendees);
 
 function failure(e: unknown) {
   console.error('[checkin]', e instanceof AirtableError ? `${e.status} ${e.type}: ${e.message}` : e);
@@ -98,6 +100,7 @@ export async function POST(req: Request) {
     const reply = (result: CheckInResult, r: Registration) => json({ result, ref: r.ref || ref, slot, record: toDesk(r) });
 
     if (reg.willAttend !== 'Yes' || !reg.attendees.length) return reply('not-attending', reg);
+    if (reg.mode === 'Online') return reply('online', reg);
     if (!slot) {
       if (reg.attendees.length > 1) return reply('choose', reg);
       slot = reg.attendees[0].slot;

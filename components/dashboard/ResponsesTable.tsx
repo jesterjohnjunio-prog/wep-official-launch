@@ -9,12 +9,12 @@ import { Alert, Check, ChevronDown, Mail, X } from '../Icons';
 type SortKey = 'submittedAt' | 'barangay' | 'city' | 'attendees';
 const PAGE_SIZE = 20;
 
-function AttendBadge({ value }: { value: string }) {
+function AttendBadge({ value, mode }: { value: string; mode?: string }) {
   if (value === 'Yes')
     return (
-      <span className="status status-good">
+      <span className={`status ${mode === 'Online' ? 'status-online' : 'status-good'}`}>
         <Check width={14} height={14} />
-        Attending
+        {mode === 'Online' ? 'Attending online' : 'Attending onsite'}
       </span>
     );
   if (value === 'No')
@@ -174,7 +174,7 @@ export default function ResponsesTable({
                   <span className="cell-sub">{r.focalEmail}</span>
                 </td>
                 <td data-label="Attendance">
-                  <AttendBadge value={r.willAttend} />
+                  <AttendBadge value={r.willAttend} mode={r.mode} />
                 </td>
                 <td data-label="Attendees">
                   {r.willAttend === 'Yes' && r.attendees.length ? (
@@ -243,7 +243,12 @@ export default function ResponsesTable({
               </button>
             </header>
             <div className="detail-badges">
-              <AttendBadge value={selected.willAttend} />
+              <AttendBadge value={selected.willAttend} mode={selected.mode} />
+              {selected.mode === 'Online' && (
+                <span className="status status-neutral">
+                  {selected.onlineLinkSentAt ? `Link emailed ${formatDateTime(selected.onlineLinkSentAt)}` : 'Link not emailed yet'}
+                </span>
+              )}
               {dupKeys.has(duplicateKey(selected)) && <DupBadge />}
               <span className="status status-neutral">Data privacy: {selected.consent || '—'}</span>
             </div>
@@ -285,12 +290,18 @@ export default function ResponsesTable({
                         <span className="cell-sub">
                           {a.gender || '—'} · PWD: {a.pwd || '—'}
                         </span>
-                        <span className="cell-sub mono">
-                          Ticket {selected.ref}-{a.slot}
-                        </span>
-                        <span className="detail-att-status">
-                          {a.attended ? <CheckedInBadge a={a} /> : <span className="status status-neutral">Not checked in yet</span>}
-                        </span>
+                        {selected.mode === 'Online' ? (
+                          <span className="cell-sub">Joining online — no ticket</span>
+                        ) : (
+                          <>
+                            <span className="cell-sub mono">
+                              Ticket {selected.ref}-{a.slot}
+                            </span>
+                            <span className="detail-att-status">
+                              {a.attended ? <CheckedInBadge a={a} /> : <span className="status status-neutral">Not checked in yet</span>}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))}

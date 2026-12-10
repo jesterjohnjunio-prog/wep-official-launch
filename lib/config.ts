@@ -84,6 +84,12 @@ export const GENDERS = [
   { value: 'Prefer not to say', fil: 'Mas piniling hindi sabihin', en: 'Prefer not to say' },
 ] as const;
 
+/** How a barangay's representatives attend: in person (QR ticket at the door) or online (link by email). */
+export const ATTEND_MODES = [
+  { value: 'Onsite', fil: 'Onsite — sa venue', en: 'In person at the venue · QR ticket' },
+  { value: 'Online', fil: 'Online — sa pamamagitan ng link', en: 'Join online · the link comes by email' },
+] as const;
+
 export const YES_NO = [
   { value: 'Yes', fil: 'Oo', en: 'Yes' },
   { value: 'No', fil: 'Hindi', en: 'No' },

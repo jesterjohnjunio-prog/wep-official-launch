@@ -275,6 +275,9 @@ function toRegistration(r: AirtableRecord): Registration {
     focalContact: str(f[F.focalContact]),
     focalEmail: str(f[F.focalEmail]),
     willAttend: str(f[F.willAttend]),
+    // Registrations from before the Online option existed were all onsite (they have QR tickets).
+    mode: str(f[F.willAttend]) === 'Yes' ? (str(f[F.mode]) === 'Online' ? 'Online' : 'Onsite') : '',
+    onlineLinkSentAt: str(f[F.onlineLinkSentAt]),
     attendeeCount: typeof f[F.attendeeCount] === 'number' ? (f[F.attendeeCount] as number) : attendees.length,
     attendees,
   };
@@ -347,4 +350,55 @@ export async function listRegistrations(): Promise<Registration[]> {
     offset = page.offset;
   } while (offset);
   return out.sort((a, b) => (a.submittedAt < b.submittedAt ? 1 : -1));
+}
+
+// ---------------------------------------------------------------- onsite seats and the online link
+
+/**
+ * How many people are registered to attend onsite: attendees of every barangay that said Yes and did
+ * not choose Online (registrations from before the Online option count as onsite). Reads only the
+ * columns it needs.
+ */
+export async function countOnsitePeople(): Promise<number> {
+  const { baseId, table } = config();
+  const count = async (formula: string) => {
+    let total = 0;
+    let offset: string | undefined;
+    do {
+      const q = new URLSearchParams({ pageSize: '100', filterByFormula: formula });
+      q.append('fields[]', F.attendeeCount);
+      q.append('fields[]', F.a1Name);
+      q.append('fields[]', F.a2Name);
+      if (offset) q.set('offset', offset);
+      const page = await request<{ records: AirtableRecord[]; offset?: string }>(`/${baseId}/${encodeURIComponent(table)}?${q}`);
+      for (const r of page.records) {
+        const n = r.fields[F.attendeeCount];
+        total += typeof n === 'number' ? n : [r.fields[F.a1Name], r.fields[F.a2Name]].filter(Boolean).length;
+      }
+      offset = page.offset;
+    } while (offset);
+    return total;
+  };
+  try {
+    return await count(`AND({${F.willAttend}}='Yes', {${F.mode}}!='Online')`);
+  } catch (e) {
+    // Before the first registration with the new column, the formula can't name it: everyone is onsite.
+    if (e instanceof AirtableError && (e.status === 422 || SELF_HEAL_ERRORS.has(e.type))) return count(`{${F.willAttend}}='Yes'`);
+    throw e;
+  }
+}
+
+/** Notes that the online link was emailed to this barangay. */
+export async function markOnlineLinkSent(id: string, at = new Date().toISOString()) {
+  if (!RECORD_ID.test(id)) return;
+  const { baseId, table } = config();
+  const patch = (tableKey: string) =>
+    request(`/${baseId}/${encodeURIComponent(tableKey)}/${id}`, { method: 'PATCH', body: { fields: { [F.onlineLinkSentAt]: at } } });
+  try {
+    await patch(table);
+  } catch (e) {
+    if (!(e instanceof AirtableError) || !SELF_HEAL_ERRORS.has(e.type)) throw e;
+    const report = await ensureSchema();
+    await patch(report.tableId);
+  }
 }

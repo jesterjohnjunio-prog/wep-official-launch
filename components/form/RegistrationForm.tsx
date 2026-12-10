@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { EVENT, GENDERS, VENUE_TBA, withBarangay, YES_NO } from '@/lib/config';
+import { ATTEND_MODES, EVENT, GENDERS, VENUE_TBA, withBarangay, YES_NO } from '@/lib/config';
 import type { AttendeeInput, FieldErrors, RegistrationInput } from '@/lib/types';
-import { attendeeIsBlank, validateAll, validateStep1, validateStep2 } from '@/lib/validation';
+import { attendeeIsBlank, MSG, validateAll, validateStep1, validateStep2 } from '@/lib/validation';
 import { Alert, ArrowLeft, ArrowRight, Building, Check, Info, Mail, MapPin, Shield, Users } from '../Icons';
 import { ChoiceGroup, CitySelect, fieldId, TextField } from './Fields';
 import LaunchPass, { CopyRef } from './LaunchPass';
@@ -22,9 +22,19 @@ const initialData = (): RegistrationInput => ({
   focalContact: '',
   focalEmail: '',
   willAttend: '',
+  mode: '',
   attendees: [blankAttendee(), blankAttendee()],
   website: '',
 });
+
+/** Onsite seats, from the limit set in the dashboard (null when there is no limit or it is unknown). */
+interface Availability {
+  onsite: { limit: number | null; left: number | null; full: boolean } | null;
+  onlineLinkReady: boolean;
+}
+
+/** How many attendees may register onsite in this response (2, or fewer when seats are running out). */
+const onsiteMax = (a: Availability | null) => (a?.onsite?.left == null ? EVENT.maxAttendees : Math.min(EVENT.maxAttendees, a.onsite.left));
 
 const CONSENT_OPTIONS = [
   { value: 'Agree', fil: 'Sumasang-ayon', en: 'Agree' },
@@ -40,7 +50,8 @@ export default function RegistrationForm() {
   const [attempted, setAttempted] = useState<{ 1: boolean; 2: boolean }>({ 1: false, 2: false });
   const [status, setStatus] = useState<Status>('idle');
   const [serverError, setServerError] = useState('');
-  const [result, setResult] = useState<{ ref: string; data: RegistrationInput; emailed: boolean } | null>(null);
+  const [result, setResult] = useState<{ ref: string; data: RegistrationInput; emailed: boolean; onlineLink: string } | null>(null);
+  const [avail, setAvail] = useState<Availability | null>(null);
   const cardRef = useRef<HTMLElement>(null);
   const loaded = useRef(false);
 
@@ -76,10 +87,38 @@ export default function RegistrationForm() {
     return () => window.clearTimeout(t);
   }, [data, status]);
 
+  // Whether onsite seats are left (the limit is set in the dashboard).
+  const loadAvailability = async () => {
+    try {
+      const res = await fetch('/api/availability', { cache: 'no-store' });
+      if (res.ok) setAvail((await res.json()) as Availability);
+    } catch {
+      /* offline: both choices stay open; the server checks the limit on submit */
+    }
+  };
+  useEffect(() => {
+    void loadAvailability();
+  }, []);
+
+  const onsiteFull = Boolean(avail?.onsite?.full);
+  const maxOnsite = onsiteMax(avail);
+  /** Step 1 checks, plus the onsite seats. */
+  const checkStep1 = (d: RegistrationInput) => {
+    const e = validateStep1(d);
+    if (!e.mode && d.willAttend === 'Yes' && d.mode === 'Onsite' && onsiteFull) e.mode = MSG.onsiteFull;
+    return e;
+  };
+
   // Once a step has been attempted, re-check it as the user types.
   useEffect(() => {
-    if (attempted[step]) setErrors(step === 1 ? validateStep1(data) : validateStep2(data));
-  }, [data, step, attempted]);
+    if (attempted[step]) setErrors(step === 1 ? checkStep1(data) : validateStep2(data));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, step, attempted, avail]);
+
+  // When onsite fills up while the form is open, a draft that chose Onsite has to choose again.
+  useEffect(() => {
+    if (onsiteFull && data.mode === 'Onsite') setData((d) => ({ ...d, mode: '' }));
+  }, [onsiteFull, data.mode]);
 
   const set = (key: keyof Omit<RegistrationInput, 'attendees'>) => (v: string) => setData((d) => ({ ...d, [key]: v }));
   const setAtt = (i: number, key: keyof AttendeeInput) => (v: string) =>
@@ -99,11 +138,11 @@ export default function RegistrationForm() {
   };
 
   async function submit() {
-    const errs = validateAll(data);
+    const errs = { ...validateAll(data), ...checkStep1(data) };
     if (Object.keys(errs).length) {
       setErrors(errs);
       setAttempted({ 1: true, 2: true });
-      const step1Bad = Object.keys(validateStep1(data)).length > 0;
+      const step1Bad = Object.keys(checkStep1(data)).length > 0;
       if (step1Bad) setStep(1);
       focusFirstError(errs);
       return;
@@ -112,7 +151,11 @@ export default function RegistrationForm() {
     setServerError('');
     const payload: RegistrationInput = {
       ...data,
-      attendees: data.willAttend === 'Yes' ? data.attendees.filter((a, i) => i === 0 || !attendeeIsBlank(a)) : [],
+      mode: data.willAttend === 'Yes' ? data.mode : '',
+      attendees:
+        data.willAttend === 'Yes'
+          ? data.attendees.filter((a, i) => (i === 0 || !attendeeIsBlank(a)) && (data.mode !== 'Onsite' || i < Math.max(1, maxOnsite)))
+          : [],
     };
     try {
       const res = await fetch('/api/submit', {
@@ -124,9 +167,13 @@ export default function RegistrationForm() {
         ok?: boolean;
         ref?: string;
         emailed?: boolean;
+        onlineLink?: string;
         message?: string;
         errors?: FieldErrors;
+        onsite?: Availability['onsite'];
       };
+      // The last onsite seats were taken while this form was open.
+      if (res.status === 409 && json.onsite) setAvail((a) => ({ onlineLinkReady: a?.onlineLinkReady ?? false, onsite: json.onsite! }));
       if (!res.ok || !json.ok || !json.ref) {
         if (json.errors) {
           setErrors(json.errors);
@@ -135,7 +182,7 @@ export default function RegistrationForm() {
         }
         throw new Error(json.message || 'Hindi naisumite (Submission failed. Please try again.)');
       }
-      setResult({ ref: json.ref, data: payload, emailed: Boolean(json.emailed) });
+      setResult({ ref: json.ref, data: payload, emailed: Boolean(json.emailed), onlineLink: json.onlineLink ?? '' });
       setStatus('done');
       try {
         sessionStorage.removeItem(DRAFT_KEY);
@@ -157,7 +204,7 @@ export default function RegistrationForm() {
     e.preventDefault();
     if (status === 'submitting') return;
     if (step === 1) {
-      const errs = validateStep1(data);
+      const errs = checkStep1(data);
       setAttempted((a) => ({ ...a, 1: true }));
       setErrors(errs);
       if (Object.keys(errs).length) return focusFirstError(errs);
@@ -178,13 +225,14 @@ export default function RegistrationForm() {
     setStep(1);
     setResult(null);
     setStatus('idle');
+    void loadAvailability();
     window.requestAnimationFrame(scrollToCard);
   }
 
   if (status === 'done' && result && result.data.willAttend === 'Yes') {
     return (
       <section className="form-card success-card" ref={cardRef} aria-live="polite">
-        <LaunchPass refNo={result.ref} data={result.data} emailed={result.emailed} onReset={reset} />
+        <LaunchPass refNo={result.ref} data={result.data} emailed={result.emailed} onlineLink={result.onlineLink} onReset={reset} />
       </section>
     );
   }
@@ -496,6 +544,47 @@ export default function RegistrationForm() {
                 onChange={set('willAttend')}
                 error={errors.willAttend}
               />
+              {data.willAttend === 'Yes' && (
+                <ChoiceGroup
+                  name="mode"
+                  fil="Paano dadalo ang (mga) kinatawan ng inyong barangay?"
+                  en="How will your barangay's representative/s attend?"
+                  description={
+                    avail?.onsite && avail.onsite.left !== null ? (
+                      <p className={`seats-note${onsiteFull ? ' is-full' : ''}`}>
+                        <Users width={16} height={16} />
+                        {onsiteFull
+                          ? 'Puno na ang onsite — online na lamang ang maaari (Onsite is full — you can still join online)'
+                          : `Natitirang upuan onsite: ${avail.onsite.left} (Onsite seats left: ${avail.onsite.left})`}
+                      </p>
+                    ) : undefined
+                  }
+                  required
+                  options={ATTEND_MODES.map((m) =>
+                    m.value === 'Onsite' && onsiteFull
+                      ? { value: m.value, fil: 'Onsite — Puno na', en: 'Onsite seats are full', disabled: true }
+                      : m,
+                  )}
+                  value={data.mode}
+                  onChange={set('mode')}
+                  error={errors.mode}
+                />
+              )}
+              {data.willAttend === 'Yes' && data.mode === 'Online' && (
+                <p className="callout callout-info" role="status">
+                  <Info />
+                  <span>
+                    {avail?.onlineLinkReady
+                      ? 'Makikita ang link pagkasumite, at ipapadala rin ito sa email ng focal person.'
+                      : 'Ipapadala namin ang link sa email ng focal person bago ang paglulunsad.'}
+                    <small>
+                      {avail?.onlineLinkReady
+                        ? 'You will see the link to join right after submitting, and it is emailed to the focal person.'
+                        : 'We will email the link to join to the focal person before the launch.'}
+                    </small>
+                  </span>
+                </p>
+              )}
               {data.willAttend === 'No' && (
                 <p className="callout callout-info" role="status">
                   <Info />
@@ -516,15 +605,27 @@ export default function RegistrationForm() {
                 <span>Delegate / Attendee Information</span>
               </h2>
             </header>
-            <p className="callout callout-info">
-              <Info />
-              <span>
-                Hanggang dalawang (2) kinatawan bawat barangay.
-                <small>Up to two (2) representatives per barangay. The second attendee is optional.</small>
-              </span>
-            </p>
+            {!(data.mode === 'Onsite' && maxOnsite < EVENT.maxAttendees) && (
+              <p className="callout callout-info">
+                <Info />
+                <span>
+                  Hanggang dalawang (2) kinatawan bawat barangay.
+                  <small>Up to two (2) representatives per barangay. The second attendee is optional.</small>
+                </span>
+              </p>
+            )}
 
-            {[0, 1].map((i) => {
+            {data.mode === 'Onsite' && maxOnsite < EVENT.maxAttendees && (
+              <p className="callout callout-warn" role="status">
+                <Users />
+                <span>
+                  Isang (1) upuan na lamang ang natitira onsite, kaya isang dadalo lamang ang maaaring irehistro onsite.
+                  <small>Only one onsite seat is left, so only one attendee can be registered onsite. A second representative can register online in a separate response.</small>
+                </span>
+              </p>
+            )}
+
+            {[0, 1].slice(0, data.mode === 'Onsite' ? Math.max(1, maxOnsite) : EVENT.maxAttendees).map((i) => {
               const a = data.attendees[i];
               const k = (f: string) => `attendees.${i}.${f}`;
               const ordinal = i === 0 ? { fil: 'Unang', en: '1' } : { fil: 'Pangalawang', en: '2' };
@@ -612,7 +713,7 @@ export default function RegistrationForm() {
               disabled={submitting}
               onClick={() => {
                 setStep(1);
-                setErrors(attempted[1] ? validateStep1(data) : {});
+                setErrors(attempted[1] ? checkStep1(data) : {});
                 window.requestAnimationFrame(scrollToCard);
               }}
             >

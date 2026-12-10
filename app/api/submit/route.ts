@@ -4,8 +4,9 @@ import { AirtableError, ConfigError, createRegistration } from '@/lib/airtable';
 import { provinceOf } from '@/lib/config';
 import { queueConfirmationEmail } from '@/lib/email/send';
 import { ATTENDEE_FIELDS, F } from '@/lib/fields';
+import { forgetOnsiteStatus, getSettings, onsiteStatus } from '@/lib/settings';
 import { REF_ALPHABET, REF_CODE_LENGTH, REF_PREFIX } from '@/lib/ticket';
-import { attendeeIsBlank, normalizeInput, validateAll } from '@/lib/validation';
+import { attendeeIsBlank, MSG, normalizeInput, validateAll } from '@/lib/validation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,31 @@ export async function POST(req: Request) {
   const attendees =
     input.willAttend === 'Yes' ? input.attendees.filter((a, i) => i === 0 || !attendeeIsBlank(a)) : [];
   const ref = makeRef();
+  const onsite = input.willAttend === 'Yes' && input.mode === 'Onsite';
+
+  // The onsite limit set in the dashboard: count again now, so the last seats aren't given twice.
+  let onlineLink = '';
+  try {
+    if (onsite) {
+      const status = await onsiteStatus(true);
+      if (status.left !== null && attendees.length > status.left) {
+        const message =
+          status.left === 0
+            ? MSG.onsiteFull
+            : `${status.left} na lamang ang natitirang upuan onsite. (Only ${status.left} onsite seat${status.left === 1 ? ' is' : 's are'} left.)`;
+        return fail(409, message, { errors: { mode: message }, onsite: { limit: status.limit, left: status.left, full: status.full } });
+      }
+    } else if (input.willAttend === 'Yes') {
+      onlineLink = (await getSettings()).onlineLink;
+    }
+  } catch (e) {
+    if (e instanceof ConfigError) {
+      console.error('[submit] configuration error:', e.message);
+      return fail(503, 'Ang form ay hindi pa handa (The form is not configured yet. Please contact MWSS RO.)');
+    }
+    console.error('[submit] could not check onsite seats:', e instanceof AirtableError ? `${e.status} ${e.type}: ${e.message}` : e);
+    return fail(502, 'Hindi naisumite ang form. Pakisubukang muli. (We could not save your response. Please try again.)');
+  }
 
   const fields: Record<string, string | number> = {
     [F.ref]: ref,
@@ -58,6 +84,7 @@ export async function POST(req: Request) {
     [F.focalContact]: input.focalContact,
     [F.focalEmail]: input.focalEmail,
     [F.willAttend]: input.willAttend,
+    [F.mode]: input.willAttend === 'Yes' ? input.mode : '',
     [F.attendeeCount]: attendees.length,
   };
   attendees.forEach((a, i) => {
@@ -71,6 +98,7 @@ export async function POST(req: Request) {
 
   try {
     await createRegistration(fields);
+    if (onsite) forgetOnsiteStatus();
     // The confirmation (with each attendee's QR ticket) also goes out by email, after this response,
     // so it never holds up or fails the registration.
     const emailed = queueConfirmationEmail(
@@ -82,11 +110,13 @@ export async function POST(req: Request) {
         focalEmail: input.focalEmail,
         brgyEmail: input.brgyEmail,
         willAttend: input.willAttend,
+        mode: input.mode,
+        onlineLink,
         attendees: attendees.map((a, i) => ({ slot: (i + 1) as 1 | 2, name: a.name })),
       },
       req,
     );
-    return NextResponse.json({ ok: true, ref, emailed });
+    return NextResponse.json({ ok: true, ref, emailed, mode: input.mode, onlineLink });
   } catch (e) {
     if (e instanceof ConfigError) {
       console.error('[submit] configuration error:', e.message);

@@ -17,7 +17,10 @@ with a launch look:
   the page (tap to skip). The page itself is headed by
   the same logo, then a live countdown and the same two-section bilingual (Filipino / English) form.
   Responses are saved to Airtable.
-- After a barangay registers as attending, it gets an **event pass** (reference number, barangay,
+- Attending barangays choose **Onsite** (in person, QR tickets) or **Online** (the link by email).
+  Onsite has a limit set in the dashboard; once it is reached, the form offers Online only. See
+  [Onsite and online](#onsite-and-online).
+- After a barangay registers as attending onsite, it gets an **event pass** (reference number, barangay,
   date, time, venue, and **one QR ticket per attendee**) with **Add to calendar (.ics)**,
   **Print / Save pass**, and a confetti burst.
 - **Confirmation email** (once Gmail is set up): the focal person gets the same pass by email, with
@@ -50,6 +53,32 @@ desk shows whether the ticket is genuine, already used, or not registered, and f
 who may need assistance. If someone has no ticket, type the code (`7KQ3MX-1`) or search for the
 barangay or name. Typing a barangay's reference number without `-1`/`-2` lists both attendees
 to choose from. Attendance is saved to the `Attendee 1/2 Attended` and `Checked In At` columns.
+
+## Onsite and online
+
+After "Will you attend? Yes", the form asks how the barangay's representatives will attend:
+
+- **Onsite** — in person. They get the event pass with one QR ticket per attendee (on screen and by
+  email), scanned at the check-in desk. Onsite attendees count toward the **onsite limit**.
+- **Online** — they get an **online pass** instead of tickets: the link to join (once it is set), on
+  screen and by email, plus a calendar invite. The check-in desk says "registered online" if one of
+  their codes is typed.
+
+In the dashboard, **Onsite & online** sets:
+
+- **Onsite limit (pax)** — e.g. 300. Empty means no limit. The form shows the seats left; when they
+  run out, Onsite is greyed out and only Online can be chosen. If only one seat is left, a barangay
+  can register one attendee onsite. The form checks the seats again when it is submitted. (Two people
+  pressing Submit at the very same moment for the last seat can both get in.)
+- **Online link** — Zoom, Meet, Teams or a livestream. Online registrants who register after it is
+  set get it right away. **Email the link** sends it to the online barangays that registered before
+  it was set (the dashboard counts them); **Send to all again** resends it, e.g. after the link
+  changes. The `Online Link Sent At` column records each send.
+
+These settings live in a small **"WEP Official Launch Settings"** table in the same Airtable base,
+created the first time one is saved. Registrations from before the Online option existed count as
+onsite. The `Attendance Mode` and `Online Link Sent At` columns are added to the registrations table
+automatically (or with **Create fields now** in the dashboard).
 
 ## Feedback form and certificate
 
@@ -191,7 +220,7 @@ Consultative Meeting's "BCG WEP" table. The columns are the same as the Consulta
 `Reference No.` (primary), `Submitted At`, `Data Privacy Consent`, `Province`,
 `City/Municipality`, `Barangay`, `Barangay Hall Address`, `Barangay Contact Number`,
 `Barangay Email`, `Barangay Chairperson`, `Focal Person`, `Focal Person Contact Number`,
-`Focal Person Email`, `Will Attend`, `No. of Attendees`, and for attendees 1 and 2:
+`Focal Person Email`, `Will Attend`, `Attendance Mode`, `No. of Attendees`, `Online Link Sent At`, and for attendees 1 and 2:
 `Name`, `Contact Number`, `Gender`, `PWD`, plus the check-in desk's `Attended` (checkbox) and
 `Checked In At`.
 

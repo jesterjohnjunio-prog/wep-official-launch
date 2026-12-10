@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { AirtableError, ConfigError, findById } from '@/lib/airtable';
 import { isAuthenticated, sameOrigin } from '@/lib/auth';
+import { getSettings } from '@/lib/settings';
 import {
   confirmationDataFrom,
   describeEmailError,
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     if (!reg.focalEmail) {
       return NextResponse.json({ message: 'This registration has no focal person email.' }, { status: 400, headers: noStore });
     }
-    const data = confirmationDataFrom(reg);
+    const data = confirmationDataFrom(reg, reg.mode === 'Online' ? (await getSettings()).onlineLink : '');
     await sendConfirmationEmail(data, { siteUrl: siteUrl(req) });
     const { to, cc } = recipientsOf(data);
     return NextResponse.json({ ok: true, to, cc }, { headers: noStore });

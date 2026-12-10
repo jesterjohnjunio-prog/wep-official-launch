@@ -8,6 +8,7 @@ export const MSG = {
   email: 'Hindi wastong email (Please enter a valid email address)',
   phone: 'Hindi wastong numero (Please enter a valid contact number)',
   consent: 'Kailangang sumang-ayon upang magpatuloy (You must agree to continue)',
+  onsiteFull: 'Puno na ang onsite. Piliin ang Online. (Onsite seats are full. Please choose Online.)',
   tooLong: 'Masyadong mahaba (This answer is too long)',
 };
 
@@ -55,6 +56,7 @@ export function validateStep1(d: RegistrationInput): FieldErrors {
   if (!d.focalEmail) e.focalEmail = MSG.required;
   else if (!isEmail(d.focalEmail)) e.focalEmail = MSG.email;
   if (d.willAttend !== 'Yes' && d.willAttend !== 'No') e.willAttend = MSG.choose;
+  else if (d.willAttend === 'Yes' && d.mode !== 'Onsite' && d.mode !== 'Online') e.mode = MSG.choose;
   return e;
 }
 
@@ -108,6 +110,7 @@ export function normalizeInput(body: unknown): RegistrationInput {
     focalContact: clean(b.focalContact),
     focalEmail: clean(b.focalEmail).toLowerCase(),
     willAttend: clean(b.willAttend) as RegistrationInput['willAttend'],
+    mode: clean(b.willAttend) === 'Yes' ? (clean(b.mode) as RegistrationInput['mode']) : '',
     attendees,
     website: clean(b.website),
   };

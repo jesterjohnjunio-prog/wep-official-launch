@@ -1,4 +1,5 @@
 export type YesNo = 'Yes' | 'No';
+export type AttendMode = 'Onsite' | 'Online';
 export type Gender = 'Female' | 'Male' | 'Prefer not to say';
 
 export interface AttendeeInput {
@@ -21,6 +22,8 @@ export interface RegistrationInput {
   focalContact: string;
   focalEmail: string;
   willAttend: YesNo | '';
+  /** Only when attending: in person (QR ticket) or online (link by email). */
+  mode: AttendMode | '';
   attendees: AttendeeInput[];
   /** Honeypot — real people never fill this in. */
   website?: string;
@@ -55,6 +58,10 @@ export interface Registration {
   focalContact: string;
   focalEmail: string;
   willAttend: string;
+  /** "Onsite" or "Online" when attending. Registrations from before this choice existed count as onsite. */
+  mode: AttendMode | '';
+  /** When the online link was emailed (online registrations only). */
+  onlineLinkSentAt: string;
   attendeeCount: number;
   attendees: Attendee[];
 }
@@ -66,6 +73,7 @@ export interface DeskRecord {
   barangay: string;
   city: string;
   willAttend: string;
+  mode: AttendMode | '';
   attendees: Pick<Attendee, 'slot' | 'name' | 'pwd' | 'attended' | 'checkedInAt'>[];
 }
 
@@ -82,6 +90,8 @@ export type CheckInResult =
   | 'choose'
   /** The barangay replied that no one would attend, so there is no one to check in. */
   | 'not-attending'
+  /** The barangay registered to join online, so it has no onsite tickets. */
+  | 'online'
   /** No registration (or no such attendee) has this reference number. */
   | 'not-found'
   /** The code isn't a WEP Official Launch reference number at all. */

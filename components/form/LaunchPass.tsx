@@ -7,7 +7,7 @@ import { EVENT, venueEn, venueFil, withBarangay } from '@/lib/config';
 import { buildInvite, inviteFileName } from '@/lib/ics';
 import { ticketPayload } from '@/lib/ticket';
 import type { RegistrationInput } from '@/lib/types';
-import { CalendarPlus, Check, Copy, Mail, Printer, Sparkle } from '../Icons';
+import { CalendarPlus, Check, Copy, Mail, Printer, Sparkle, Users } from '../Icons';
 import TicketQR from '../TicketQR';
 
 export function CopyRef({ value }: { value: string }) {
@@ -33,8 +33,15 @@ export function CopyRef({ value }: { value: string }) {
 
 // ---------------------------------------------------------------- calendar invite
 
-function downloadInvite(refNo: string, data: RegistrationInput) {
-  const ics = buildInvite({ ref: refNo, barangay: data.barangay, city: data.city, attendees: data.attendees.map((a) => a.name) });
+function downloadInvite(refNo: string, data: RegistrationInput, onlineLink: string) {
+  const ics = buildInvite({
+    ref: refNo,
+    barangay: data.barangay,
+    city: data.city,
+    attendees: data.attendees.map((a) => a.name),
+    online: data.mode === 'Online',
+    link: onlineLink,
+  });
   const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
@@ -91,14 +98,18 @@ interface Props {
   data: RegistrationInput;
   /** Whether a copy of the pass was emailed to the focal person. */
   emailed: boolean;
+  /** For online attendees: the link to join, once the organizers have set it. */
+  onlineLink: string;
   onReset: () => void;
 }
 
 /**
  * Success screen for attending barangays: a printable event pass with one QR ticket per attendee
- * (scanned at the check-in desk) and a calendar invite.
+ * (scanned at the check-in desk) and a calendar invite. Barangays attending online get an online
+ * pass instead: the link to join (or word that it will be emailed), and no tickets.
  */
-export default function LaunchPass({ refNo, data, emailed, onReset }: Props) {
+export default function LaunchPass({ refNo, data, emailed, onlineLink, onReset }: Props) {
+  const online = data.mode === 'Online';
   return (
     <>
       <Confetti />
@@ -107,11 +118,15 @@ export default function LaunchPass({ refNo, data, emailed, onReset }: Props) {
         <span>Rehistrado na! (You&rsquo;re registered!)</span>
         <Sparkle width={14} height={14} />
       </p>
-      <h2 className="success-title">Kita-kits sa Paglulunsad!</h2>
+      <h2 className="success-title">{online ? 'Kita-kits online!' : 'Kita-kits sa Paglulunsad!'}</h2>
       <p className="success-lead">
-        Natanggap na ang rehistro ng {withBarangay(data.barangay)}. Narito ang inyong event pass.
+        {online
+          ? `Natanggap na ang rehistro ng ${withBarangay(data.barangay)} para sa online na pagdalo. Narito ang inyong online pass.`
+          : `Natanggap na ang rehistro ng ${withBarangay(data.barangay)}. Narito ang inyong event pass.`}
         <span>
-          Your registration has been received. Here is your event pass — see you at the Official Launch on {EVENT.dateEn}.
+          {online
+            ? `Your registration has been received. Here is your online pass — join the Official Launch online on ${EVENT.dateEn}.`
+            : `Your registration has been received. Here is your event pass — see you at the Official Launch on ${EVENT.dateEn}.`}
         </span>
       </p>
       {emailed && (
@@ -131,7 +146,7 @@ export default function LaunchPass({ refNo, data, emailed, onReset }: Props) {
         </p>
       )}
 
-      <article className="pass" aria-label="Official Launch event pass">
+      <article className={`pass${online ? ' is-online' : ''}`} aria-label={online ? 'Official Launch online pass' : 'Official Launch event pass'}>
         <div className="pass-main">
           <header className="pass-band">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -142,7 +157,7 @@ export default function LaunchPass({ refNo, data, emailed, onReset }: Props) {
             </span>
           </header>
           <div className="pass-body">
-            <p className="pass-kicker">Event Pass · Paanyaya</p>
+            <p className="pass-kicker">{online ? 'Online Pass' : 'Event Pass'} · Paanyaya</p>
             <h3 className="pass-brgy">
               {withBarangay(data.barangay)}
               <small>{data.city}</small>
@@ -156,13 +171,20 @@ export default function LaunchPass({ refNo, data, emailed, onReset }: Props) {
                 <dt>Oras (Time)</dt>
                 <dd>{EVENT.time}</dd>
               </div>
-              <div className="pass-venue">
-                <dt>Lugar (Venue)</dt>
-                <dd>
-                  {venueFil()}
-                  {!EVENT.venue && <small>{venueEn()}</small>}
-                </dd>
-              </div>
+              {online ? (
+                <div className="pass-venue">
+                  <dt>Paraan (Mode)</dt>
+                  <dd>Online</dd>
+                </div>
+              ) : (
+                <div className="pass-venue">
+                  <dt>Lugar (Venue)</dt>
+                  <dd>
+                    {venueFil()}
+                    {!EVENT.venue && <small>{venueEn()}</small>}
+                  </dd>
+                </div>
+              )}
             </dl>
             <div className="pass-people">
               <p className="pass-label">Mga Dadalo (Attendees)</p>
@@ -181,28 +203,57 @@ export default function LaunchPass({ refNo, data, emailed, onReset }: Props) {
           <span className="pass-perf" aria-hidden="true" />
           <span className="pass-label">Reference No.</span>
           <strong className="pass-ref">{refNo}</strong>
-          {/* one scannable ticket per attendee, so each is checked in as they arrive */}
-          <ul className="pass-tickets">
-            {data.attendees.map((a, i) => (
-              <li key={i}>
-                <TicketQR className="pass-qr" value={ticketPayload(refNo, (i + 1) as 1 | 2)} />
-                <span className="pass-ticket-name">
-                  <span className="attendee-badge">{i + 1}</span>
-                  {a.name}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {online ? (
+            // online: the link to join instead of tickets
+            <div className="pass-online">
+              <span className="pass-online-icon" aria-hidden="true">
+                <Users width={26} height={26} />
+              </span>
+              {onlineLink ? (
+                <>
+                  <a className="btn btn-gold pass-join" href={onlineLink} target="_blank" rel="noopener noreferrer">
+                    Sumali online (Join online)
+                  </a>
+                  <span className="pass-link">{onlineLink}</span>
+                </>
+              ) : (
+                <p className="pass-online-note">
+                  Ipapadala ang link sa email bago ang paglulunsad.
+                  <small>The link to join will be emailed before the launch.</small>
+                </p>
+              )}
+            </div>
+          ) : (
+            // one scannable ticket per attendee, so each is checked in as they arrive
+            <ul className="pass-tickets">
+              {data.attendees.map((a, i) => (
+                <li key={i}>
+                  <TicketQR className="pass-qr" value={ticketPayload(refNo, (i + 1) as 1 | 2)} />
+                  <span className="pass-ticket-name">
+                    <span className="attendee-badge">{i + 1}</span>
+                    {a.name}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </article>
 
-      <p className="ref-note">
-        Bawat dadalo ay may sariling QR ticket. Ipakita ito sa registration desk, sa cellphone man o naka-print.
-        <span>Each attendee has their own QR ticket. Show it at the registration desk, on a phone or printed.</span>
-      </p>
+      {online ? (
+        <p className="ref-note">
+          Sumali gamit ang link ilang minuto bago magsimula. Itago ang reference number para sa inyong talaan.
+          <span>Join with the link a few minutes before the start. Keep the reference number for your records.</span>
+        </p>
+      ) : (
+        <p className="ref-note">
+          Bawat dadalo ay may sariling QR ticket. Ipakita ito sa registration desk, sa cellphone man o naka-print.
+          <span>Each attendee has their own QR ticket. Show it at the registration desk, on a phone or printed.</span>
+        </p>
+      )}
 
       <div className="pass-actions no-print">
-        <button type="button" className="btn btn-gold" onClick={() => downloadInvite(refNo, data)}>
+        <button type="button" className="btn btn-gold" onClick={() => downloadInvite(refNo, data, onlineLink)}>
           <CalendarPlus />
           Idagdag sa Kalendaryo (Add to calendar)
         </button>

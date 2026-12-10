@@ -141,6 +141,8 @@ export interface ChoiceOption {
   value: string;
   fil: string;
   en: string;
+  /** Shown but can't be picked (e.g. onsite when the venue is full). */
+  disabled?: boolean;
 }
 
 interface ChoiceGroupProps extends LabelProps {
@@ -172,12 +174,13 @@ export function ChoiceGroup(p: ChoiceGroupProps) {
         {p.description}
         <div className={`choices cols-${p.columns ?? 2}`}>
           {p.options.map((o) => (
-            <label key={o.value} className={`choice${p.value === o.value ? ' is-checked' : ''}`}>
+            <label key={o.value} className={`choice${p.value === o.value ? ' is-checked' : ''}${o.disabled ? ' is-disabled' : ''}`}>
               <input
                 type="radio"
                 name={p.name}
                 value={o.value}
                 checked={p.value === o.value}
+                disabled={o.disabled}
                 onChange={() => p.onChange(o.value)}
               />
               <span className="choice-dot" aria-hidden="true" />
